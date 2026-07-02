@@ -392,6 +392,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         hevcDecoder = findHevcDecoder(prefs, meteredData, requestedHdr);
         if (hevcDecoder != null) {
             LimeLog.info("Selected HEVC decoder: "+hevcDecoder.getName());
+            dumpDecoderProfileLevels(hevcDecoder, "video/hevc");
         }
         else {
             LimeLog.info("No HEVC decoder found");
@@ -400,6 +401,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         av1Decoder = findAv1Decoder(prefs);
         if (av1Decoder != null) {
             LimeLog.info("Selected AV1 decoder: "+av1Decoder.getName());
+            dumpDecoderProfileLevels(av1Decoder, "video/av01");
         }
         else {
             LimeLog.info("No AV1 decoder found");
@@ -450,6 +452,25 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         if (consecutiveCrashCount % 2 == 1) {
             refFrameInvalidationAvc = refFrameInvalidationHevc = false;
             LimeLog.warning("Disabling RFI due to previous crash");
+        }
+    }
+
+    // Android's public API has no profile constants for HEVC RExt or AV1 High (4:4:4)
+    // profiles, so decoders cannot report 4:4:4 support in a way we can query. Dump the
+    // raw profile/level list so users can check what their decoder claims via logcat.
+    private static void dumpDecoderProfileLevels(MediaCodecInfo decoderInfo, String mimeType) {
+        try {
+            StringBuilder sb = new StringBuilder();
+            for (MediaCodecInfo.CodecProfileLevel profileLevel : decoderInfo.getCapabilitiesForType(mimeType).profileLevels) {
+                if (sb.length() != 0) {
+                    sb.append(", ");
+                }
+                sb.append("0x").append(Integer.toHexString(profileLevel.profile))
+                        .append("/0x").append(Integer.toHexString(profileLevel.level));
+            }
+            LimeLog.info("Decoder "+decoderInfo.getName()+" profile/levels for "+mimeType+": "+sb);
+        } catch (Exception e) {
+            // getCapabilitiesForType() can throw IllegalArgumentException
         }
     }
 
@@ -1786,6 +1807,10 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                     decoder = av1Decoder.getName();
                 } else {
                     decoder = "(unknown)";
+                }
+
+                if ((videoFormat & MoonBridge.VIDEO_FORMAT_MASK_YUV444) != 0) {
+                    decoder += " [4:4:4]";
                 }
 
                 float decodeTimeMs = (float)lastTwo.decoderTimeMs / lastTwo.totalFramesReceived;

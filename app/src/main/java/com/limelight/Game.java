@@ -734,6 +734,24 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             }
         }
 
+        // YUV 4:4:4 is a Sunshine protocol extension. Android provides no way to query
+        // decoders for 4:4:4 profile support, so this is opt-in and we simply advertise
+        // the formats matching the codecs we already negotiated above.
+        if (prefConfig.enableYuv444) {
+            if ((supportedVideoFormats & MoonBridge.VIDEO_FORMAT_H265) != 0) {
+                supportedVideoFormats |= MoonBridge.VIDEO_FORMAT_H265_REXT8_444;
+                if ((supportedVideoFormats & MoonBridge.VIDEO_FORMAT_H265_MAIN10) != 0) {
+                    supportedVideoFormats |= MoonBridge.VIDEO_FORMAT_H265_REXT10_444;
+                }
+            }
+            if ((supportedVideoFormats & MoonBridge.VIDEO_FORMAT_AV1_MAIN8) != 0) {
+                supportedVideoFormats |= MoonBridge.VIDEO_FORMAT_AV1_HIGH8_444;
+                if ((supportedVideoFormats & MoonBridge.VIDEO_FORMAT_AV1_MAIN10) != 0) {
+                    supportedVideoFormats |= MoonBridge.VIDEO_FORMAT_AV1_HIGH10_444;
+                }
+            }
+        }
+
         int gamepadMask = ControllerHandler.getAttachedControllerMask(this);
         if (!prefConfig.multiController) {
             // Always set gamepad 1 present for when multi-controller is
@@ -1811,6 +1829,10 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
             if ((videoFormat & MoonBridge.VIDEO_FORMAT_MASK_10BIT) != 0) {
                 selectedVideoFormat += " HDR";
+            }
+
+            if ((videoFormat & MoonBridge.VIDEO_FORMAT_MASK_YUV444) != 0) {
+                selectedVideoFormat += " 4:4:4";
             }
 
             selectedVideoFormat += "]";

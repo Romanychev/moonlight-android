@@ -213,6 +213,13 @@
 
         <CheckBoxPreference
             android:defaultValue="false"
+            android:key="checkbox_enable_yuv444"
+            android:summary="@string/summary_enable_yuv444"
+            android:title="@string/title_enable_yuv444"
+            app:iconSpaceReserved="false" />
+
+        <CheckBoxPreference
+            android:defaultValue="false"
             android:key="checkbox_enable_fullexdisplay"
             android:summary="@string/summary_fullexdisplay_mode"
             android:title="@string/title_fullexdisplay_mode"
