@@ -306,6 +306,7 @@
     <string name="summary_video_format">Newer codecs can lower video bandwidth requirements if your device supports them. Codec selections may be ignored if not supported by the host software or GPU.</string>
     <string name="title_enable_hdr">Enable HDR (Experimental)</string>
     <string name="summary_enable_hdr">Stream HDR when the game and PC GPU support it. HDR requires a GPU with HEVC Main 10 encoding support.</string>
+    <string name="yuv444_fallback_toast">This device\'s decoder does not support YUV 4:4:4. Turning it off and reconnecting in 4:2:0.</string>
     <string name="title_enable_yuv444">Enable YUV 4:4:4 (Experimental)</string>
     <string name="summary_enable_yuv444">Stream full-resolution chroma for sharper text and colors. Requires a Sunshine/Apollo host with 4:4:4 encoding support and a device decoder capable of HEVC RExt or AV1 High profiles. Most mobile hardware decoders do not support 4:4:4, so this may fail or fall back to 4:2:0.</string>
     <string name="title_full_range">Force full range video (Experimental)</string>

@@ -169,6 +169,12 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     private long initialExceptionTimestamp;
     private static final int EXCEPTION_REPORT_DELAY_MS = 3000;
 
+    // Set when the decoder fails while streaming YUV 4:4:4, which almost always means
+    // the hardware decoder doesn't actually support the 4:4:4 profile. Android exposes
+    // no way to query this ahead of time, so we detect it by the decode failure and let
+    // the connection be retried in 4:2:0. See Game.connectionTerminated().
+    private volatile boolean yuv444Failed = false;
+
     private VideoStats activeWindowVideoStats;
     private VideoStats lastWindowVideoStats;
     private VideoStats globalVideoStats;
@@ -936,7 +942,8 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                         codecRecoveryType.set(CR_RECOVERY_TYPE_NONE);
                     } catch (IllegalStateException e) {
                         // If we failed to recover after all of these attempts, just crash
-                        if (!reportedCrash) {
+                        // (unless this is a 4:4:4 capability failure, which we don't count as a crash)
+                        if (!reportedCrash && !yuv444Failed) {
                             reportedCrash = true;
                             crashListener.notifyCrash(e);
                         }
@@ -972,11 +979,24 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         return true;
     }
 
+    public boolean didYuv444Fail() {
+        return yuv444Failed;
+    }
+
     // Returns true if the exception is transient
     private boolean handleDecoderException(IllegalStateException e) {
         // Eat decoder exceptions if we're in the process of stopping
         if (stopping) {
             return false;
+        }
+
+        // A decode failure while streaming YUV 4:4:4 means the hardware decoder can't
+        // handle the 4:4:4 profile. Retrying the same stream won't help, so skip the
+        // recovery attempts and fail fast — Game will reconnect in 4:2:0.
+        if (!yuv444Failed && (videoFormat & MoonBridge.VIDEO_FORMAT_MASK_YUV444) != 0) {
+            LimeLog.severe("Decoder failed while streaming YUV 4:4:4; the decoder likely does not support 4:4:4");
+            yuv444Failed = true;
+            codecRecoveryAttempts = CR_MAX_TRIES;
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP && e instanceof CodecException) {
@@ -1068,7 +1088,9 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                 // This isn't the first time we've had an exception processing video
                 if (SystemClock.uptimeMillis() - initialExceptionTimestamp >= EXCEPTION_REPORT_DELAY_MS) {
                     // It's been over 3 seconds and we're still getting exceptions. Throw the original now.
-                    if (!reportedCrash) {
+                    // Don't count a 4:4:4 capability failure as a crash, or three of them in a row
+                    // would trigger a reset of the user's streaming settings.
+                    if (!reportedCrash && !yuv444Failed) {
                         reportedCrash = true;
                         crashListener.notifyCrash(initialException);
                     }

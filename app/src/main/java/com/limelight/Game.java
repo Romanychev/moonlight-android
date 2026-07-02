@@ -233,6 +233,10 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     private MediaCodecDecoderRenderer decoderRenderer;
     private boolean reportedCrash;
 
+    // True when this connection advertised YUV 4:4:4 to the host, so a decode failure
+    // can trigger an automatic retry in 4:2:0 instead of a generic error dialog.
+    private boolean streamRequested444 = false;
+
     private WifiManager.WifiLock highPerfWifiLock;
     private WifiManager.WifiLock lowLatencyWifiLock;
 
@@ -751,6 +755,8 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 }
             }
         }
+
+        streamRequested444 = (supportedVideoFormats & MoonBridge.VIDEO_FORMAT_MASK_YUV444) != 0;
 
         int gamepadMask = ControllerHandler.getAttachedControllerMask(this);
         if (!prefConfig.multiController) {
@@ -3585,6 +3591,22 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
                 // Ungrab input
                 setInputGrabState(false);
+
+                // If the stream died because the decoder can't handle YUV 4:4:4, turn 4:4:4 off
+                // and automatically reconnect in 4:2:0 instead of showing a decode error.
+                if (!displayedFailureDialog && streamRequested444 &&
+                        decoderRenderer != null && decoderRenderer.didYuv444Fail()) {
+                    displayedFailureDialog = true;
+                    LimeLog.severe("Decoder can't handle YUV 4:4:4; disabling it and reconnecting in 4:2:0");
+                    stopConnection();
+
+                    PreferenceConfiguration.disableYuv444(Game.this);
+                    Toast.makeText(Game.this, R.string.yuv444_fallback_toast, Toast.LENGTH_LONG).show();
+
+                    finish();
+                    startActivity(getIntent());
+                    return;
+                }
 
                 if (!displayedFailureDialog) {
                     displayedFailureDialog = true;

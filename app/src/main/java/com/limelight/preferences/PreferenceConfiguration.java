@@ -713,6 +713,14 @@ private static int getFramePacingValue(Context context) {
                 Build.FINGERPRINT.contains("PPR1.180610.011/4079208_2235.1395");
     }
 
+    // Turns off the YUV 4:4:4 toggle, e.g. after the decoder proved it can't handle 4:4:4.
+    public static void disableYuv444(Context context) {
+        ProfilesManager.getInstance().getOverlayingSharedPreferences(context)
+                .edit()
+                .putBoolean(ENABLE_YUV444_PREF_STRING, false)
+                .apply();
+    }
+
     public static PreferenceConfiguration readPreferences(Context context) {
         return readPreferences(context, null);
     }
